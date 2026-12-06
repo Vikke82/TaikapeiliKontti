@@ -1,0 +1,13 @@
+# Mitään salaista tai paikallista ei saa päätyä imageen.
+.env
+.env.*
+!.env.example
+data/
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+.git
+.github
+*.db
+*.log

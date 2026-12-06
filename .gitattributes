@@ -1,0 +1,4 @@
+# Skriptit ajetaan Linuxissa: rivinvaihdot aina LF, myös Windowsista commitoitaessa.
+* text=auto eol=lf
+*.sh text eol=lf
+scripts/taikapeili text eol=lf

@@ -1,0 +1,1 @@
+"""Ominaisuuksien palvelut."""

@@ -1,0 +1,44 @@
+# Taikapeili. Asetukset tulevat .env-tiedostosta (asennusskripti kirjoittaa sen).
+# Kamera käynnistyy vain, kun .env:ssä on COMPOSE_PROFILES=camera.
+#
+# network_mode: host on tarkoituksellinen: kontti näkee kotiverkon suoraan,
+# joten laitteiden haku (mDNS, ARP, skannaus) toimii kuten koneella itsellään.
+
+x-taikapeili: &taikapeili
+  image: ${TAIKAPEILI_IMAGE:-ghcr.io/vikke82/taikapeili}:${TAIKAPEILI_TAG:-latest}
+  build: .
+  network_mode: host
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    - ./data:/data
+    - hls:/data/hls
+    # .local-nimet (mDNS) hostin avahi-daemonin kautta
+    - /run/avahi-daemon:/run/avahi-daemon:ro
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "3" }
+
+services:
+  taikapeili:
+    <<: *taikapeili
+    container_name: taikapeili
+
+  camera:
+    <<: *taikapeili
+    container_name: taikapeili-camera
+    profiles: ["camera"]
+    command: ["python", "-m", "app.camera_hls"]
+    healthcheck:
+      disable: true
+    # USB-kamera: CAMERA_DEVICE=/dev/video0 (.env). Muuten liitetään harmiton /dev/null.
+    devices:
+      - ${CAMERA_DEVICE:-/dev/null}:/dev/video0
+
+volumes:
+  # Videopalat muistiin eikä SD-kortille (säästää korttia)
+  hls:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=64m,mode=1777"

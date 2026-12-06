@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Taikapeilin ylläpitokomento.  Käyttö: taikapeili <komento>
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cd "$DIR"
+
+docker_cmd() {
+  if docker info >/dev/null 2>&1; then docker "$@"; else sudo docker "$@"; fi
+}
+compose() { docker_cmd compose "$@"; }
+port() { sed -n "s/^TAIKAPEILI_PORT='\{0,1\}\([0-9]*\).*/\1/p" .env 2>/dev/null | head -1; }
+url() { echo "http://localhost:$(port || true)"; }
+
+case "${1:-help}" in
+  status)
+    compose ps
+    echo
+    curl -fs "$(url)/api/health" && echo || echo "Rajapinta ei vastaa osoitteessa $(url)"
+    echo "Laitteet:"
+    curl -fs "$(url)/api/devices" | python3 -m json.tool 2>/dev/null || true
+    ;;
+  logs)
+    shift
+    compose logs --tail 200 -f "$@"
+    ;;
+  restart)
+    compose up -d --force-recreate --remove-orphans
+    ;;
+  stop)
+    compose down
+    ;;
+  update)
+    if [[ -w .git ]]; then git pull --ff-only; else sudo git pull --ff-only; fi
+    if ! compose pull --quiet; then
+      echo "Valmista imagea ei saatu, buildataan paikallisesti"
+      compose build --pull
+    fi
+    compose up -d --remove-orphans
+    docker_cmd image prune -f >/dev/null
+    echo "Päivitetty. Näyttö latautuu uudelleen automaattisesti."
+    ;;
+  config)
+    sudo bash "$DIR/install.sh"
+    ;;
+  backup)
+    target="${2:-$HOME/taikapeili-$(date +%Y%m%d-%H%M).db}"
+    compose exec -T taikapeili python -c \
+      "import sqlite3; s=sqlite3.connect('/data/taikapeili.db'); d=sqlite3.connect('/data/backup.db'); s.backup(d); d.close()"
+    sudo mv data/backup.db "$target"
+    sudo chown "$(id -u):$(id -g)" "$target"
+    echo "Varmuuskopio: $target"
+    ;;
+  *)
+    cat <<USAGE
+Käyttö: taikapeili <komento>
+  status   konttien tila, rajapinta ja löydetyt laitteet
+  logs     lokit (esim. taikapeili logs camera)
+  restart  käynnistä uudelleen (esim. .env-muutosten jälkeen)
+  stop     pysäytä
+  update   päivitä uusimpaan versioon
+  config   muuta asetuksia (ajaa asennusohjelman uudelleen)
+  backup   varmuuskopioi tietokanta
+USAGE
+    ;;
+esac
