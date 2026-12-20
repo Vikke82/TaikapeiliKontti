@@ -27,6 +27,7 @@ while true; do
     --disable-session-crashed-bubble --disable-features=Translate \
     --autoplay-policy=no-user-gesture-required \
     --check-for-update-interval=31536000 --password-store=basic \
-    --ozone-platform-hint=auto
+    --ozone-platform-hint=auto \
+    --disable-gpu  # GPU-kiihdytys antaa osalla Pi-malleista pelkän valkoisen ruudun
   sleep 5
 done
